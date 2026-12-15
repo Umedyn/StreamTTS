@@ -191,8 +191,12 @@ class TwitchChat(threading.Thread):
         if text.startswith(self.prefix):
             body = text[len(self.prefix):]
             cmd, _, rest = body.partition(" ")
+            badges = tags.get("badges") or ""
+            is_mod = (tags.get("mod") == "1" or "broadcaster/" in badges
+                      or "moderator/" in badges)
             self._emit(SpeakEvent("command", user=user, login=login, msg_id=tags.get("id", ""),
-                                  command=cmd.lower(), message=rest.strip()[:self.max_chars]))
+                                  command=cmd.lower(), message=rest.strip()[:self.max_chars],
+                                  is_mod=is_mod))
         # plain chat is ignored in v1 (see notes for an all-chat toggle)
 
     def _usernotice(self, tags, trailing):

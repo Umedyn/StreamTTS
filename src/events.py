@@ -19,6 +19,7 @@ class SpeakEvent:
     message: str = ""
     login: str = ""      # lowercase Twitch login of the viewer who caused the event
     msg_id: str = ""     # Twitch chat message id, so a mod deletion can pull it from the queue
+    is_mod: bool = False # sender is the broadcaster or a moderator
     tier: str = ""
     months: int = 0
     recipient: str = ""

@@ -110,7 +110,8 @@ class Speaker:
         self.sfx_volume = max(0.0, float(sfx_volume))
         self._q = queue.Queue(maxsize=self.max_queue) if self.max_queue > 0 else queue.Queue()
         self._alive = threading.Event(); self._alive.set()
-        self._t = threading.Thread(target=self._loop, name="tts_speaker", daemon=True)
+        self._skip = threading.Event()     # set by skip(): abandon the item being spoken
+        self._t =threading.Thread(target=self._loop, name="tts_speaker", daemon=True)
         self._t.start()
 
     def enqueue(self, text, onnx_path, login="", msg_id=""):
@@ -136,8 +137,9 @@ class Speaker:
                 parts, onnx, _, _ = self._q.get(timeout=0.5)
             except queue.Empty:
                 continue
+            self._skip.clear()
             for kind, val in parts:
-                if not self._alive.is_set():
+                if not self._alive.is_set() or self._skip.is_set():
                     break
                 if kind == "text":
                     self._play_tts(val, onnx)
@@ -147,7 +149,7 @@ class Speaker:
 
     def _play_tts(self, text, onnx):
         samples, sr = self.engine.render(text, onnx)
-        if samples is None:
+        if samples is None or self._skip.is_set():   # skipped while rendering
             return
         samples = _apply_gain(samples, self.volume)
         try:
@@ -189,6 +191,23 @@ class Speaker:
             self._q.queue.extend(kept)
             self._q.not_full.notify_all()
             return before - len(kept)
+
+    def skip(self):
+        """Stop whatever is being spoken right now (text and any remaining sfx in it)."""
+        self._skip.set()
+        try:
+            sd.stop()          # makes the blocking sd.wait() in the speaker thread return
+        except Exception as e:
+            print(f"[TTS] stop error: {e}")
+
+    def clear(self) -> int:
+        """Skip the current item and empty the whole queue. Returns items removed."""
+        with self._q.mutex:
+            n = len(self._q.queue)
+            self._q.queue.clear()
+            self._q.not_full.notify_all()
+        self.skip()
+        return n
 
     def stop(self):
         self._alive.clear()

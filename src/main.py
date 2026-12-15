@@ -12,6 +12,7 @@ from events import to_line, parse_voice_prefix, split_sfx, strip_sfx, _fmt
 from normalize import clean_text
 from cooldown import Cooldown
 from wordfilter import WordFilter
+from hotkeys import start_hotkeys
 from auth import TwitchAuth
 
 
@@ -81,7 +82,23 @@ def main():
         if seq:
             speaker.enqueue_sequence(seq, voice, ev.login, ev.msg_id)
 
+    controls = cfg.get("controls", {})
+    skip_cmd = (controls.get("skip_command", "ttsskip") or "").lower().lstrip("!")
+    clear_cmd = (controls.get("clear_command", "ttsclear") or "").lower().lstrip("!")
+
+    def do_skip(source):
+        speaker.skip()
+        print(f"[Control] skipped current message ({source})")
+
+    def do_clear(source):
+        n = speaker.clear()
+        print(f"[Control] stopped and cleared {n} queued message(s) ({source})")
+
     def on_event(ev):
+        if ev.kind == "command" and ev.command in (skip_cmd, clear_cmd) and ev.command:
+            if ev.is_mod:            # broadcaster & mods only; bypasses cooldown and filters
+                (do_skip if ev.command == skip_cmd else do_clear)(f"!{ev.command} by {ev.user}")
+            return
         if ev.login and ev.login in ignore_users:
             print(f"[Filter] ignored {ev.kind} from {ev.user} (ignore_users)")
             return
@@ -157,6 +174,12 @@ def main():
         else:
             print("[Redeems] disabled — authorization not completed.")
 
+    # --- Global hotkeys (instant stop) ---
+    hk = start_hotkeys({
+        controls.get("skip_hotkey", "ctrl+shift+end"): lambda: do_skip("hotkey"),
+        controls.get("clear_hotkey", "ctrl+shift+delete"): lambda: do_clear("hotkey"),
+    })
+
     print("[Main] Running. Ctrl+C to quit.")
     try:
         while True:
@@ -164,6 +187,8 @@ def main():
     except KeyboardInterrupt:
         print("\n[Main] Shutting down.")
         tw.stop()
+        if hk:
+            hk.stop()
         if es:
             es.stop()
         speaker.stop()

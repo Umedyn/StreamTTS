@@ -75,3 +75,13 @@ template = '{user} asks: {message}'
 
 [queue]
 max = 0        # max queued messages; 0 = unlimited. Try 20-30 for a busy subathon.
+
+[controls]
+# Instant stop. "skip" stops the message being spoken now; "clear" also empties the queue.
+# Chat commands work for the broadcaster and mods only (type them with your prefix, e.g. !ttsskip).
+skip_command = 'ttsskip'
+clear_command = 'ttsclear'
+# Global hotkeys work even while a game has focus. Bind them to a Stream Deck button if you like.
+# Format: modifiers + key, e.g. 'ctrl+shift+end', 'alt+f9'. Set to '' to disable.
+skip_hotkey = 'ctrl+shift+end'
+clear_hotkey = 'ctrl+shift+delete'

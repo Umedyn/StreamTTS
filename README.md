@@ -228,6 +228,24 @@ Sound effects and the busy-stream backlog cap have their own config blocks —
 see [Sound Effects](#sound-effects) and
 [Busy Streams](#busy-streams-subathons--hype-trains).
 
+### Instant Stop
+
+```toml
+[controls]
+skip_command = 'ttsskip'            # !ttsskip  - stop the message being spoken now
+clear_command = 'ttsclear'          # !ttsclear - stop it AND empty the whole queue
+skip_hotkey = 'ctrl+shift+end'
+clear_hotkey = 'ctrl+shift+delete'
+```
+
+- **Chat commands** work for the broadcaster and mods only, from any device.
+  They ignore cooldowns.
+- **Hotkeys** work anywhere on your PC, even while a game has focus, so they
+  can be bound to a Stream Deck button. Use any modifiers plus a key, such as
+  `alt+f9`. Set any of the four to `''` to turn it off.
+- If a game runs as administrator, Windows may block hotkeys while it has focus.
+  Run StreamTTS as administrator too, or use the chat commands.
+
 ---
 
 ## What Gets Spoken
@@ -518,6 +536,7 @@ StreamTTS/
    ├─ cooldown.py
    ├─ normalize.py
    ├─ wordfilter.py
+   ├─ hotkeys.py
    └─ selftest.py
 ```
 
