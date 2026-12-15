@@ -21,6 +21,11 @@ folder = 'sfx'
 [filters]
 max_chars = 300
 ignore_users = ['nightbot', 'streamelements', 'moobot', 'streamlabs']
+# Any message containing one of these is dropped entirely, never spoken. Case-insensitive,
+# whole words only ('ass' won't block 'class'). Also catches l33tspeak, stretched letters
+# and spacing tricks. End a word with * to match any ending: 'word*' blocks 'wordy', 'words'.
+# Phrases work too: 'some phrase'. Usernames are checked as well.
+ignore_words = []
 
 [commands]
 prefix = '!'

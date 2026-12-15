@@ -199,7 +199,20 @@ preload = true          # load all voices at startup (no first-use hitch). See n
 [filters]
 max_chars = 300
 ignore_users = ["nightbot", "streamelements", "moobot", "streamlabs"]
+ignore_words = ["badword", "slur*", "some phrase"]
 ```
+
+**`ignore_words`**: a safety net so viewers can't make the TTS say things that
+break Twitch's rules on your stream. If a message contains any listed word, the
+**whole message is dropped** and nothing is spoken. The console shows a
+`[Filter] blocked ...` line when this happens. It covers `!commands`, cheer
+messages, resub messages, channel point redeems, and usernames.
+
+- Case doesn't matter, and only whole words match, so `ass` won't block `class`.
+- Common tricks are caught as well: l33tspeak (`a$$`, `sh1t`), stretched letters
+  (`fuuuck`), spaced or dotted letters (`f u c k`, `f.u.c.k`) and accents.
+- End a word with `*` to match any ending: `slur*` also blocks `slurs`, `slurring`.
+- Multi-word phrases work too.
 
 Sound effects and the busy-stream backlog cap have their own config blocks —
 see [Sound Effects](#sound-effects) and

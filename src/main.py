@@ -11,6 +11,7 @@ from twitch import TwitchChat
 from events import to_line, parse_voice_prefix, split_sfx, strip_sfx, _fmt
 from normalize import clean_text
 from cooldown import Cooldown
+from wordfilter import WordFilter
 from auth import TwitchAuth
 
 
@@ -53,6 +54,13 @@ def main():
 
     cmd_cooldown = Cooldown(float(cfg.get("commands", {}).get("cooldown", 0)))
     filters = cfg.get("filters", {})
+    word_filter = WordFilter(filters.get("ignore_words", []))
+
+    def _blocked(text, ev):
+        if word_filter.blocked(text):
+            print(f"[Filter] blocked {ev.kind} from {ev.user or 'unknown'} (ignore_words match)")
+            return True
+        return False
 
     def _speak_line(line, voice):
         seq = []
@@ -75,6 +83,8 @@ def main():
                 return
             vname, clean = parse_voice_prefix(ev.message)
             clean = strip_sfx(clean)                          # viewers can't inject sfx
+            if _blocked(f"{ev.user} {clean}", ev):
+                return
             tmpl = rd.get("template", "{message}")
             seq = []
             for kind, val in split_sfx(tmpl):
@@ -95,6 +105,8 @@ def main():
 
         line = to_line(ev, cfg)
         if not line:
+            return
+        if _blocked(strip_sfx(line), ev):     # checked before cooldown, so a blocked message doesn't use it up
             return
         if ev.kind == "command" and not cmd_cooldown.ready(ev.command):
             print(f"[Command] '{ev.command}' on cooldown ({cmd_cooldown.remaining(ev.command):.0f}s)")
