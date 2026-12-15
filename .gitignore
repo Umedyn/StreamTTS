@@ -1,0 +1,6 @@
+# Bundled Python runtime
+python/
+
+# Python bytecode
+__pycache__/
+*.pyc
