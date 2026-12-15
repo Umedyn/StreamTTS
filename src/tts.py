@@ -113,11 +113,12 @@ class Speaker:
         self._t = threading.Thread(target=self._loop, name="tts_speaker", daemon=True)
         self._t.start()
 
-    def enqueue(self, text, onnx_path):
-        self.enqueue_sequence([("text", text)], onnx_path)
+    def enqueue(self, text, onnx_path, login="", msg_id=""):
+        self.enqueue_sequence([("text", text)], onnx_path, login, msg_id)
 
-    def enqueue_sequence(self, parts, onnx_path):
-        item = (parts, onnx_path)
+    def enqueue_sequence(self, parts, onnx_path, login="", msg_id=""):
+        """login / msg_id identify the viewer content so mods can purge it later."""
+        item = (parts, onnx_path, (login or "").lower(), msg_id or "")
         if self.max_queue > 0:
             try:
                 self._q.put_nowait(item)
@@ -132,7 +133,7 @@ class Speaker:
     def _loop(self):
         while self._alive.is_set():
             try:
-                parts, onnx = self._q.get(timeout=0.5)
+                parts, onnx, _, _ = self._q.get(timeout=0.5)
             except queue.Empty:
                 continue
             for kind, val in parts:
@@ -166,6 +167,28 @@ class Speaker:
             sd.play(data, samplerate=sr, device=self.device); sd.wait()
         except Exception as e:
             print(f"[SFX] play error ({filename}): {e}")
+
+    def purge(self, login=None, msg_id=None, chat_only=False) -> int:
+        """Drop queued (not yet playing) items. Matches a viewer login, a single chat
+        message id, or with chat_only every item that came from a chat message.
+        Returns how many were removed."""
+        login = (login or "").lower()
+
+        def drop(item):
+            _, _, ilogin, imsg = item
+            if msg_id and imsg == msg_id:
+                return True
+            if login and ilogin == login:
+                return True
+            return chat_only and bool(imsg)
+
+        with self._q.mutex:
+            before = len(self._q.queue)
+            kept = [it for it in self._q.queue if not drop(it)]
+            self._q.queue.clear()
+            self._q.queue.extend(kept)
+            self._q.not_full.notify_all()
+            return before - len(kept)
 
     def stop(self):
         self._alive.clear()

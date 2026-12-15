@@ -29,6 +29,12 @@ def main():
         TwitchAuth(str(root / "token.json")).ensure(force_login=True)
         return
 
+    channel = (cfg.get("twitch", {}).get("channel") or "").strip().lstrip("#")
+    if not channel or channel.lower() == "your_channel_name":
+        print("[Main] No Twitch channel set. Open config.toml and set channel under [twitch]")
+        print("       to your channel name, e.g.  channel = 'mychannel'")
+        sys.exit(1)
+
     vcfg = cfg.get("voices", {})
     pool = VoicePool(
         folder=str((root / vcfg.get("folder", "voices")).resolve()),
@@ -55,6 +61,7 @@ def main():
     cmd_cooldown = Cooldown(float(cfg.get("commands", {}).get("cooldown", 0)))
     filters = cfg.get("filters", {})
     word_filter = WordFilter(filters.get("ignore_words", []))
+    ignore_users = {u.lower() for u in filters.get("ignore_users", [])}
 
     def _blocked(text, ev):
         if word_filter.blocked(text):
@@ -62,7 +69,7 @@ def main():
             return True
         return False
 
-    def _speak_line(line, voice):
+    def _speak_line(line, voice, ev):
         seq = []
         for kind, val in split_sfx(line):
             if kind == "text":
@@ -72,9 +79,12 @@ def main():
             else:
                 seq.append(("sfx", val))
         if seq:
-            speaker.enqueue_sequence(seq, voice)
+            speaker.enqueue_sequence(seq, voice, ev.login, ev.msg_id)
 
     def on_event(ev):
+        if ev.login and ev.login in ignore_users:
+            print(f"[Filter] ignored {ev.kind} from {ev.user} (ignore_users)")
+            return
         if ev.kind == "redeem":
             rewards = {r["title"].lower(): r for r in cfg.get("redeems", {}).get("reward", [])}
             rd = rewards.get(ev.reward_title.lower())
@@ -95,7 +105,7 @@ def main():
                     if text:
                         seq.append(("text", text))
             if seq:
-                speaker.enqueue_sequence(seq, pool.find(vname) or pool.random_voice())
+                speaker.enqueue_sequence(seq, pool.find(vname) or pool.random_voice(), ev.login)
             print(f"[Redeem] ({ev.reward_title}) voice={vname or 'random'}")
             return
 
@@ -112,14 +122,23 @@ def main():
             print(f"[Command] '{ev.command}' on cooldown ({cmd_cooldown.remaining(ev.command):.0f}s)")
             return
         voice = (pool.find(vname) if vname else None) or pool.pick(user=ev.user)
-        _speak_line(line, voice)
+        _speak_line(line, voice, ev)
         print(f"[Speak] ({ev.kind})")
+
+    def on_clear(login="", msg_id="", everything=False):
+        """A mod deleted a message, timed out/banned a viewer, or cleared chat:
+        drop their not-yet-spoken TTS from the queue."""
+        n = speaker.purge(login=login, msg_id=msg_id, chat_only=everything)
+        if n:
+            what = "chat clear" if everything else (f"timeout/ban of {login}" if login else "deleted message")
+            print(f"[Mod] removed {n} queued message(s) after {what}")
 
     # --- Twitch chat (anonymous IRC) ---
     tw = TwitchChat(
-        channel=cfg["twitch"]["channel"],
+        channel=channel,
         on_event=on_event,
         ignore_users=filters.get("ignore_users", []),
+        on_clear=on_clear,
         max_chars=int(filters.get("max_chars", 300)),
         command_prefix=cfg.get("commands", {}).get("prefix", "!"),
     )

@@ -45,6 +45,7 @@ for /d /r "%PYDIR%" %%d in (__pycache__) do @if exist "%%d" rmdir /s /q "%%d"
 
 echo.
 echo [build] Done. Zip the whole project folder to distribute.
+if exist "token.json" echo [build] WARNING: delete token.json before zipping - it holds YOUR Twitch login.
 goto :end
 
 :error

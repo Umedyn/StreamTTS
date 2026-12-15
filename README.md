@@ -202,6 +202,10 @@ ignore_users = ["nightbot", "streamelements", "moobot", "streamlabs"]
 ignore_words = ["badword", "slur*", "some phrase"]
 ```
 
+**`ignore_users`**: Twitch login names whose `!commands`, cheer messages, resub
+messages and channel point redeems are never spoken. Use it for bots, or to
+mute a specific viewer.
+
 **`ignore_words`**: a safety net so viewers can't make the TTS say things that
 break Twitch's rules on your stream. If a message contains any listed word, the
 **whole message is dropped** and nothing is spoken. The console shows a
@@ -213,6 +217,12 @@ messages, resub messages, channel point redeems, and usernames.
   (`fuuuck`), spaced or dotted letters (`f u c k`, `f.u.c.k`) and accents.
 - End a word with `*` to match any ending: `slur*` also blocks `slurs`, `slurring`.
 - Multi-word phrases work too.
+
+**Mod actions:** StreamTTS follows your mods. Deleting a chat message removes
+it from the TTS queue. Timing out or banning a viewer removes all of their
+queued messages, including redeems. `/clear` removes every queued chat message
+(sub, gift and raid alerts stay). Anything already being spoken finishes. AutoMod-held
+messages are never spoken unless a mod approves them.
 
 Sound effects and the busy-stream backlog cap have their own config blocks —
 see [Sound Effects](#sound-effects) and
@@ -507,6 +517,7 @@ StreamTTS/
    ├─ tts.py
    ├─ cooldown.py
    ├─ normalize.py
+   ├─ wordfilter.py
    └─ selftest.py
 ```
 

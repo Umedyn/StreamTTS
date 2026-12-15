@@ -17,6 +17,8 @@ class SpeakEvent:
     kind: str            # sub | resub | subgift | submysterygift | cheer | raid | command
     user: str = ""
     message: str = ""
+    login: str = ""      # lowercase Twitch login of the viewer who caused the event
+    msg_id: str = ""     # Twitch chat message id, so a mod deletion can pull it from the queue
     tier: str = ""
     months: int = 0
     recipient: str = ""
@@ -62,8 +64,16 @@ def _fmt(tmpl, fmt):
 _SFX_TAG = re.compile(r'\{sfx\s+"([^"]+)"\}')
 
 def strip_sfx(text):
-    """Remove {sfx "..."} tags — sanitizes viewer-supplied text so it can't trigger sounds."""
-    return _SFX_TAG.sub("", text or "")
+    """Remove {sfx "..."} tags — sanitizes viewer-supplied text so it can't trigger sounds.
+    Repeats until stable so nested tags can't rebuild one ('{sfx {sfx "x"}"a.wav"}'),
+    then drops any leftover braces so viewer text can't complete a tag in the template."""
+    text = text or ""
+    while True:
+        out = _SFX_TAG.sub("", text)
+        if out == text:
+            break
+        text = out
+    return text.replace("{", "").replace("}", "")
 
 def split_sfx(text):
     """Split a line into ordered ('text', str) / ('sfx', filename) parts."""

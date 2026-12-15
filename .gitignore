@@ -1,5 +1,9 @@
-# Bundled Python runtime
+# Twitch login tokens — never commit or distribute
+token.json
+
+# Bundled Python runtime / run.sh virtualenv
 python/
+.venv/
 
 # Python bytecode
 __pycache__/

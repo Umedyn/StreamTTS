@@ -73,7 +73,9 @@ class EventSubClient(threading.Thread):
                 session = payload.get("session", {})
                 keepalive = int(session.get("keepalive_timeout_seconds") or 10)
                 if not subscribed:
-                    self._subscribe(session.get("id", ""))
+                    if not self._subscribe(session.get("id", "")):
+                        print("[EventSub] *** Channel point redeems are NOT active. "
+                              "See the error above. Chat TTS still works. ***")
                     subscribed = True
 
             elif mtype == "session_keepalive":
@@ -130,6 +132,9 @@ class EventSubClient(threading.Thread):
                 print("[EventSub] token refreshed; retrying subscribe...")
                 return self._subscribe(session_id, _retry=False)
             print(f"[EventSub] subscribe failed ({e.code}): {detail}")
+            if e.code == 403:
+                print("[EventSub] Channel points require a Twitch Affiliate or Partner channel, "
+                      "and the logged-in account must own it. Run with --login to switch accounts.")
         except Exception as e:
             print(f"[EventSub] subscribe error: {e}")
         return False
@@ -140,6 +145,7 @@ class EventSubClient(threading.Thread):
         speak = SpeakEvent(
             kind="redeem",
             user=ev.get("user_name") or ev.get("user_login") or "Someone",
+            login=(ev.get("user_login") or "").lower(),
             message=(ev.get("user_input") or "").strip(),
             reward_title=reward.get("title", ""),
             reward_id=reward.get("id", ""),
